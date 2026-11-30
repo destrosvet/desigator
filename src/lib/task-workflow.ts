@@ -1,4 +1,4 @@
-export type WorkStudent = { id: string; name: string; email: string; externalId?: string | null };
+export type WorkStudent = { id: string; name: string; email: string };
 export type WorkVersion = {
   resultsPublishedAt?: string | null; resultsPublishedById?: string | null;
   id: string; version: number; stage: "WIP" | "FINAL"; changeNote: string | null; uploadedById: string | null;
