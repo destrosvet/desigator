@@ -11,6 +11,7 @@ import {
   ClipboardList,
   Settings,
   GraduationCap,
+  Trophy,
   ChartColumn,
   UserRoundCog,
   Menu,
@@ -30,6 +31,7 @@ const navItems = [
   { href: "/students", icon: Users, label: "navigation.students", roles: ["ADMIN", "TEACHER"] },
   { href: "/users", icon: UserRoundCog, label: "navigation.users", roles: ["ADMIN", "TEACHER"] },
   { href: "/evaluations", icon: GraduationCap, label: "navigation.evaluations", roles: ["ADMIN", "TEACHER", "EVALUATOR"] },
+  { href: "/subject-results", icon: Trophy, label: "navigation.results", roles: ["ADMIN", "TEACHER"] },
   { href: "/statistics", icon: ChartColumn, label: "navigation.statistics", roles: ["ADMIN", "TEACHER"] },
   { href: "/settings", icon: Settings, label: "navigation.settings", roles: ["ADMIN", "TEACHER", "EVALUATOR", "STUDENT", "USER"] },
 ];
