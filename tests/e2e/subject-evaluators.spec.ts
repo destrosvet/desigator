@@ -33,10 +33,10 @@ test("subject assignment includes future tasks and final submissions without per
     const candidate = (await lookup.json()).available.find((person: { id: string }) => person.id === user.id);
     expect(candidate?.organization?.name).toBe("Externí škola hodnotitelů");
     await owner.goto(`/cs/subjects/${subject.id}`);
-    await owner.getByLabel("Vyhledat hodnotitele", { exact: true }).fill(candidate.organization.name);
+    await owner.getByLabel("Přidat hodnotitele", { exact: true }).fill(candidate.organization.name);
     const results = owner.getByRole("list", { name: "Nalezení hodnotitelé" });
     await expect(results).toContainText(candidate.organization.name);
-    await owner.getByLabel("Vyhledat hodnotitele", { exact: true }).fill(user.email);
+    await owner.getByLabel("Přidat hodnotitele", { exact: true }).fill(user.email);
     await expect(results).toContainText(user.email);
     await results.getByRole("button", { name: `Přiřadit ${user.name} k předmětu`, exact: true }).click();
     await expect(owner.getByRole("status")).toContainText("Hodnotitel byl přiřazen");
