@@ -30,6 +30,7 @@ test("task header exposes import to teachers and review to assigned reviewers", 
   const upload = workSection.getByRole("button", { name: "Hromadně nahrát práce", exact: true }); await expect(upload).toBeVisible(); await expect(upload).toHaveClass(/primary-action/);
   await teacher.screenshot({ path: testInfo.outputPath("teacher-task-actions.png"), fullPage: true });
   await upload.click(); await expect(teacher).toHaveURL(new RegExp("bulk-upload\\?taskId=" + task.id));
+  await teacher.getByRole("button", { name: "Zpět na výpis prací", exact: true }).click(); await expect(teacher).toHaveURL(new RegExp("/tasks/" + task.id + "$"));
   await reviewer.goto("/cs/tasks/" + task.id); await headerAction(reviewer); await expect(reviewer.getByRole("button", { name: "Hromadně nahrát práce", exact: true })).toHaveCount(0);
   await reviewer.setViewportSize({ width: 390, height: 844 }); await headerAction(reviewer); await reviewer.screenshot({ path: testInfo.outputPath("reviewer-task-mobile.png"), fullPage: true });
   await reviewer.getByRole("button", { name: "Hodnotit práce", exact: true }).click(); await expect(reviewer).toHaveURL(/evaluations\//);

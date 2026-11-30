@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { uploadFileSizeLimit } from "@/lib/media";
 import { extractStudentId, suggestStudent } from "@/lib/import-matching";
+import { ArrowLeft } from "lucide-react";
 
 type Student = { id: string; name: string; externalId: string | null; hasSubmission: boolean };
 type Row = { file: File; studentId: string; excluded: boolean };
@@ -100,7 +101,7 @@ function BulkUploadForm() {
     } catch (error) { setMessage(error instanceof Error ? error.message : "Import selhal."); }
     finally { setBusy(false); setProgress(null); }
   }
-  return <AppShell><div className="mx-auto max-w-5xl space-y-5"><h1 className="text-2xl font-bold">Hromadný import prací</h1><p className="text-sm text-muted-foreground">Vyberte práce ze síťového disku. U názvu 4464341_02.jpg je 4464341 školní ID, _02 rozlišuje pohled. Před potvrzením se nic nenahrává ani nezapisuje.</p>{!canUpload ? <p>Import je dostupný učiteli a administrátorovi.</p> : <>
+  return <AppShell><div className="mx-auto max-w-5xl space-y-5">{taskId ? <Button variant="outline" onClick={() => router.push("/" + routeParams.locale + "/tasks/" + taskId)}><ArrowLeft className="size-4" />Zpět na výpis prací</Button> : null}<h1 className="text-2xl font-bold">Hromadný import prací</h1><p className="text-sm text-muted-foreground">Vyberte práce ze síťového disku. U názvu 4464341_02.jpg je 4464341 školní ID, _02 rozlišuje pohled. Před potvrzením se nic nenahrává ani nezapisuje.</p>{!canUpload ? <p>Import je dostupný učiteli a administrátorovi.</p> : <>
     <fieldset disabled={busy} className="space-y-4 rounded-xl border p-4">
       <div className="space-y-1"><Label htmlFor="import-task">Zadání</Label><select id="import-task" value={taskId} className="h-10 w-full rounded border bg-background px-2" onChange={(event) => { setTaskId(event.target.value); setRoster(null); setRows([]); setConfirmed(false); setMessage(""); setLoading(Boolean(event.target.value)); }}><option value="">Vyberte zadání</option>{tasks.map((task) => <option key={task.id} value={task.id}>{task.title}</option>)}</select></div>
       {loading ? <p>Načítání žáků…</p> : null}
