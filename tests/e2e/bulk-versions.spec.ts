@@ -47,6 +47,7 @@ test("teacher checks authors before import and preserves WIP and final versions"
   const studentRow = page.getByRole("row", { name: "Otevřít: " + author.name, exact: true });
   await expect(studentRow).toHaveCount(1); await studentRow.click();
   await expect(page).toHaveURL(new RegExp("/students/" + author.id + "$"));
+  await expect(page.getByText("ID: " + author.externalId, { exact: false })).toBeVisible();
   await expect(page.getByLabel("Otevřít uloženou verzi").locator("option")).toHaveCount(2);
   await page.screenshot({ path: testInfo.outputPath("teacher-student-work.png"), fullPage: true });
   const student = await studentContext.newPage(); await login(student, "student1@desigator.cz", "student123"); await student.goto("/cs/tasks/" + task.id); await student.getByRole("button", { name: /Odevzdat práci|Otevřít moji práci/ }).click();
