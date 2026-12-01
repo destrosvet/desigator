@@ -1,14 +1,15 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import ReactMarkdown from "react-markdown";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Download, FileImage, File, Maximize, ZoomIn, ZoomOut, RotateCcw } from "lucide-react";
+import { ChevronDown, ChevronUp, Download, FileImage, File, Maximize, ZoomIn, ZoomOut, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { attachmentUrl, PREVIEW_MODEL_TYPES, PREVIEW_DOCUMENT_TYPES, PREVIEW_IMAGE_TYPES, PREVIEW_VIDEO_TYPES, type WorkAttachment } from "@/lib/media";
 
 const ModelPreview = dynamic(() => import("@/components/model-preview"), { ssr: false });
 
-export function WorkViewer({ attachments, compact = false }: { attachments: WorkAttachment[]; compact?: boolean }) {
+export function WorkViewer({ attachments, compact = false, context }: { attachments: WorkAttachment[]; compact?: boolean; context?: string | null }) {
   const [selectedId, setSelectedId] = useState(() => attachments.find((file) => PREVIEW_IMAGE_TYPES.has(file.mimeType))?.id || attachments[0]?.id);
   const selected = attachments.find((file) => file.id === selectedId) || attachments[0];
   const [zoom, setZoom] = useState(1);
@@ -22,6 +23,7 @@ export function WorkViewer({ attachments, compact = false }: { attachments: Work
   const [loadedId, setLoadedId] = useState<string | null>(null);
   const [fullscreenError, setFullscreenError] = useState("");
   const [fullscreen, setFullscreen] = useState(false);
+  const [contextVisible, setContextVisible] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
   const isModel = selected && PREVIEW_MODEL_TYPES.has(selected.mimeType);
   const isDocument = selected && PREVIEW_DOCUMENT_TYPES.has(selected.mimeType);
@@ -93,7 +95,7 @@ export function WorkViewer({ attachments, compact = false }: { attachments: Work
   if (!selected) return <div className="flex min-h-80 flex-col items-center justify-center gap-3 rounded-xl border border-dashed p-8 text-center text-muted-foreground"><FileImage className="size-10" /><p>Práce neobsahuje žádné soubory.</p><p className="text-sm">Textové odevzdání najdete pod prohlížečem.</p></div>;
 
   return <div className={compact ? "space-y-1.5" : "space-y-3"}>
-    <div ref={stage} className="flex flex-col overflow-hidden rounded-xl border bg-slate-950 text-slate-100 fullscreen:h-screen">
+    <div ref={stage} className="relative flex flex-col overflow-hidden rounded-xl border bg-slate-950 text-slate-100 fullscreen:h-screen">
       <div className={`flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-3 ${compact ? "py-1" : "py-2"}`}>
         <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium" title={selected.originalName}>{selected.originalName}</p><p className="text-xs text-slate-400">{Math.max(1, Math.round(selected.size / 1024))} KB · {attachments.findIndex((file) => file.id === selected.id) + 1} / {attachments.length}</p></div>
         <div className="flex items-center gap-1">
@@ -126,6 +128,7 @@ export function WorkViewer({ attachments, compact = false }: { attachments: Work
           <div ref={imageCanvas} style={{ width: `${zoom * 100}%`, height: `${zoom * 100}%` }} className="mx-auto select-none"><img ref={imageRef} key={selected.id} src={attachmentUrl(selected.id, "preview")} alt={selected.originalName} draggable={false} onLoad={() => setLoadedId(selected.id)} onError={() => setFailedId(selected.id)} className="block h-full w-full max-w-none object-contain" /></div>
         </> : <div className="flex min-h-80 flex-col items-center justify-center gap-4 p-8 text-center"><File className="size-12 text-slate-500" /><p>{failedId === selected.id ? "Náhled se nepodařilo načíst." : "Pro tento formát zatím není náhled dostupný."}</p><p className="max-w-sm text-sm text-slate-400">Originální soubor si můžete stáhnout a otevřít v odpovídající aplikaci.</p><Button variant="secondary" asChild><a href={attachmentUrl(selected.id)}><Download className="mr-2 size-4" />Stáhnout originál</a></Button>{failedId === selected.id ? <Button variant="ghost" onClick={() => { setFailedId(null); setLoadedId(null); }}>Zkusit znovu</Button> : null}</div>}
       </div>
+      {context ? <aside className="absolute inset-x-0 bottom-0 z-20 border-t border-white/15 bg-slate-950/95 shadow-[0_-8px_24px_rgba(0,0,0,0.35)] backdrop-blur"><button type="button" className="flex w-full items-center justify-between gap-3 px-4 py-2 text-left text-sm font-medium hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-primary" aria-expanded={contextVisible} aria-controls="work-context-overlay" onClick={() => setContextVisible((visible) => !visible)}><span>Kontext k dílu</span>{contextVisible ? <><span className="ml-auto text-xs font-normal text-slate-400">Skrýt</span><ChevronDown className="size-4" /></> : <><span className="ml-auto text-xs font-normal text-slate-400">Zobrazit</span><ChevronUp className="size-4" /></>}</button>{contextVisible ? <div id="work-context-overlay" aria-label="Kontext díla" className="max-h-[40vh] overflow-auto border-t border-white/10 px-4 py-3"><div className="space-y-2 whitespace-pre-wrap text-sm text-slate-200"><ReactMarkdown>{context}</ReactMarkdown></div></div> : null}</aside> : null}
       {fullscreenError ? <p role="alert" className="px-4 pb-3 text-sm">{fullscreenError}</p> : null}
     </div>
     {isDocument ? <p className="text-xs text-muted-foreground">PDF můžete procházet a přibližovat ovládáním prohlížeče. Pokud se náhled nezobrazí, stáhněte originál tlačítkem v záhlaví.</p> : null}

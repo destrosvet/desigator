@@ -24,7 +24,7 @@ export default async function EvaluationDetailPage({ params, searchParams }: { p
       submission: {
         include: {
           student: { select: { name: true, email: true } },
-          attachments: { select: { id: true, originalName: true, mimeType: true, size: true }, orderBy: { uploadedAt: "asc" as const } },
+          attachments: { select: { id: true, originalName: true, mimeType: true, size: true }, orderBy: [{ sortOrder: "asc" as const }, { uploadedAt: "asc" as const }, { id: "asc" as const }] },
           task: { include: { criteria: { orderBy: { order: "asc" } } } },
         },
       },

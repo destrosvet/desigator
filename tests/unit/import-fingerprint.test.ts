@@ -9,5 +9,10 @@ describe("batch identity", () => {
    expect(original).not.toBe(await importFingerprint("WIP", [a], ["s1"]));
    expect(original).not.toBe(await importFingerprint("FINAL", [a], ["s2"]));
    expect(original).not.toBe(await importFingerprint("FINAL", [file("two")], ["s1"]));
+   expect(original).not.toBe(await importFingerprint("FINAL", [a], ["s1"], { s1: "Kontext díla" }));
+ });
+ it("includes the display order of files belonging to the same author", async () => {
+   const a = file("one", "first.jpg"); const b = file("two", "second.jpg");
+   expect(await importFingerprint("FINAL", [a, b], ["s1", "s1"])).not.toBe(await importFingerprint("FINAL", [b, a], ["s1", "s1"]));
  });
 });

@@ -71,7 +71,7 @@ export async function listEvaluations(user: AuthUser, query: z.infer<typeof eval
         submission: { select: {
           id: true, submittedAt: true,
           student: { select: { id: true, name: true } },
-          attachments: { select: { id: true, originalName: true, mimeType: true, size: true }, orderBy: { uploadedAt: "asc" } },
+          attachments: { select: { id: true, originalName: true, mimeType: true, size: true }, orderBy: [{ sortOrder: "asc" }, { uploadedAt: "asc" }, { id: "asc" }] },
           task: { select: { id: true, title: true, maxPoints: true, subject: { select: { name: true } } } },
         } },
       },

@@ -6,8 +6,9 @@ vi.mock("@/lib/authorization", () => ({ canManageTask: m.manage }));
 vi.mock("@/lib/db", () => ({ db: { bulkSubmissionImport: { findUnique: m.receipt }, task: { findUnique: m.task }, classStudent: { findMany: m.roster }, submission: { count: m.count }, $transaction: m.transaction } }));
 vi.mock("@/lib/s3", () => ({ uploadFile: m.upload, deleteFile: m.remove }));
 import { POST } from "@/app/api/submissions/bulk-upload/route";
-function request(ids = ["s1"], confirmed = true, names = ["4464341_02.jpg"]) {
+function request(ids = ["s1"], confirmed = true, names = ["4464341_02.jpg"], contexts?: Record<string, string>) {
  const data = new FormData(); data.set("taskId", "t1"); data.set("studentIds", JSON.stringify(ids)); if (confirmed) data.set("confirmed", "true");
+ if (contexts) data.set("contexts", JSON.stringify(contexts));
  for (const name of names) data.append("files", new File(["image"], name, { type: "image/jpeg" }));
  return new Request("http://localhost/api/submissions/bulk-upload", { method: "POST", body: data });
 }
@@ -21,7 +22,9 @@ describe("confirmed teacher import", () => {
  });
  it("creates a new WIP version without changing previous work", async () => { m.latest.mockResolvedValue({ version: 2 }); const req = request(); const data = await req.formData(); data.set("stage", "WIP"); const res = await POST(new Request(req.url, { method: "POST", body: data })); expect(res.status).toBe(200); expect(m.create).toHaveBeenCalledWith({ data: expect.objectContaining({ version: 3, stage: "WIP", uploadedById: "teacher" }) }); });
  it("rejects duplicate views before uploading", async () => { expect((await POST(request(["s1", "s1"], true, ["4464341_02.jpg", "4464341_02.jpg"]))).status).toBe(400); expect(m.upload).not.toHaveBeenCalled(); });
- it("groups manually assigned files into one student work", async () => { const res = await POST(request(["s1", "s1"], true, ["unknown.jpg", "4464341_02.jpg"])); expect(res.status).toBe(200); expect(m.create).toHaveBeenCalledTimes(1); expect(m.attachments.mock.calls[0][0].data).toHaveLength(2); expect(m.upload).toHaveBeenCalledTimes(2); });
+ it("groups manually assigned files into one ordered student work", async () => { const res = await POST(request(["s1", "s1"], true, ["unknown.jpg", "4464341_02.jpg"])); expect(res.status).toBe(200); expect(m.create).toHaveBeenCalledTimes(1); expect(m.attachments.mock.calls[0][0].data).toEqual([expect.objectContaining({ originalName: "unknown.jpg", sortOrder: 0 }), expect.objectContaining({ originalName: "4464341_02.jpg", sortOrder: 1 })]); expect(m.upload).toHaveBeenCalledTimes(2); });
+ it("stores the teacher context on the student's imported work", async () => { const res = await POST(request(["s1"], true, ["4464341_02.jpg"], { s1: "  Autorský záměr díla  " })); expect(res.status).toBe(200); expect(m.create).toHaveBeenCalledWith({ data: expect.objectContaining({ studentId: "s1", content: "Autorský záměr díla" }) }); });
+ it("rejects context for a student outside the selected import", async () => { expect((await POST(request(["s1"], true, ["4464341_02.jpg"], { foreign: "Soukromý text" }))).status).toBe(400); expect(m.upload).not.toHaveBeenCalled(); });
  it("accepts a full class batch of 44 images", async () => { const names = Array.from({ length: 44 }, (_, index) => `4464341_${index + 1}.jpg`); const res = await POST(request(names.map(() => "s1"), true, names)); expect(res.status).toBe(200); expect(m.upload).toHaveBeenCalledTimes(44); });
  it("rejects more than 100 files before upload", async () => { const names = Array.from({ length: 101 }, (_, index) => `4464341_${index + 1}.jpg`); const res = await POST(request(names.map(() => "s1"), true, names)); expect(res.status).toBe(400); expect(m.upload).not.toHaveBeenCalled(); });
  it("cleans uploaded originals when the transaction fails", async () => { m.transaction.mockRejectedValue(new Error("DB failure")); expect((await POST(request())).status).toBe(500); expect(m.remove).toHaveBeenCalledTimes(1); });

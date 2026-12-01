@@ -67,7 +67,7 @@ export function EvaluationDetailClient({ evaluation, queue: initialQueue, canEdi
     </header>
 
     <section aria-label="Prohlížení studentské práce" className={navigating ? "pointer-events-none opacity-60" : ""}>
-      <WorkViewer key={work.id} attachments={attachments} compact />
+      <WorkViewer key={work.id} attachments={attachments} compact context={content} />
     </section>
 
     <div className={showDistribution ? "mx-auto grid w-full max-w-6xl items-stretch gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]" : "mx-auto w-full max-w-3xl"}>
@@ -97,6 +97,6 @@ export function EvaluationDetailClient({ evaluation, queue: initialQueue, canEdi
       <div className="space-y-3">{task.criteria.map((criterion) => <div key={criterion.id} className="space-y-1"><Label htmlFor={`comment-${criterion.id}`} className="text-xs">Komentář ke kritériu {criterion.name}</Label><Textarea id={`comment-${criterion.id}`} maxLength={2000} value={form.scores[criterion.id]?.comment || ""} disabled={!editable || navigating || !form.touched.includes(criterion.id)} placeholder={form.touched.includes(criterion.id) ? "Volitelný komentář…" : "Nejprve nastavte body."} onChange={(event) => change((draft) => ({ ...draft, scores: { ...draft.scores, [criterion.id]: { ...draft.scores[criterion.id], comment: event.target.value } } }))} rows={2} /></div>)}</div>
       {editable ? <Button variant="outline" size="sm" aria-keyshortcuts="Control+s Meta+s" className="w-fit" onClick={() => void persist("draft")} disabled={navigating || saving || invalid}>Uložit koncept</Button> : null}
     </div></details>
-    <details className="rounded-lg border px-3 py-2"><summary className="cursor-pointer text-sm font-medium">Zadání a pokyny</summary><div className="mt-3 space-y-3 whitespace-pre-wrap text-sm text-muted-foreground">{task.description ? <p>{task.description}</p> : null}{task.instructions ? <p>{task.instructions}</p> : null}<TaskAttachments taskId={task.id} />{content ? <div><p className="mb-1 font-medium text-foreground">Poznámka studenta</p><p>{content}</p></div> : null}</div></details>
+    <details className="rounded-lg border px-3 py-2"><summary className="cursor-pointer text-sm font-medium">Zadání a pokyny</summary><div className="mt-3 space-y-3 whitespace-pre-wrap text-sm text-muted-foreground">{task.description ? <p>{task.description}</p> : null}{task.instructions ? <p>{task.instructions}</p> : null}<TaskAttachments taskId={task.id} /></div></details>
   </div></AppShell>;
 }

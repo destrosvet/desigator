@@ -35,7 +35,7 @@ test("teacher enables live task results while reviewers keep editing and complet
   expect((await read()).rows.every((row: { cells: { points: number | null }[] }) => row.cells[0].points === null)).toBe(true);
   expect((await student.request.get("/api/evaluations/" + firstReview.id)).status()).toBe(404);
   const publicPage = await ac.newPage(); await publicPage.clock.install(); await publicPage.goto("/cs/results/" + token);
-  await teacher.goto("/cs/evaluations?taskId=" + task.id + "&status=COMPLETED");
+  await teacher.goto("/cs/tasks/" + task.id);
   const panel = teacher.locator('section[aria-label="Zveřejnění výsledků celého zadání"]');
   await expect(panel.getByTestId("task-publication-progress")).toContainText("1 z 2");
   await panel.getByRole("button", { name: "Zveřejnit výsledky studentům", exact: true }).click();

@@ -49,7 +49,7 @@ test("subject assignment includes future tasks and final submissions without per
     // Initial details and assigned reviewers are rendered on the server, without
     // client-side detail/classes/evaluator API waterfalls.
     const initialCalls: string[] = [];
-    owner.on("request", request => { if (/\/api\/(subjects|classes)/.test(request.url())) initialCalls.push(request.url()); });
+    owner.on("request", request => { if (/\/api\/(subjects|classes)/.test(request.url()) && !request.url().includes("/public-results")) initialCalls.push(request.url()); });
     await owner.reload();
     await expect(assigned.getByRole("row").filter({ hasText: user.email })).toBeVisible();
     expect(initialCalls).toEqual([]);

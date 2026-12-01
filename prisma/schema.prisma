@@ -450,6 +450,7 @@ model Attachment {
   submissionId String?
   submission  Submission? @relation("SubmissionAttachments", fields: [submissionId], references: [id], onDelete: SetNull)
   uploadedAt  DateTime @default(now())
+  sortOrder   Int      @default(0)
 
   @@index([taskId])
   @@index([submissionId])

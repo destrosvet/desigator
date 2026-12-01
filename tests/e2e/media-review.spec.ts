@@ -162,7 +162,7 @@ test("reviewer previews private images beside scoring, saves a draft and complet
     expect(secondAssigned.status()).toBe(201);
     const secondId = (await secondAssigned.json()).evaluation.id;
     await reviewer.goto("/cs/evaluations");
-    await expect(reviewer.getByRole("heading", { name: "Předměty k hodnocení" })).toBeVisible();
+    await expect(reviewer.getByRole("heading", { name: "Moje hodnocení" })).toBeVisible();
     await expect(reviewer.getByRole("link", { name: /^Hodnotit / })).toHaveCount(0);
     await reviewer.getByRole("link").filter({ has: reviewer.getByRole("heading", { name: subject.name, exact: true }) }).click();
     await expect(reviewer.getByRole("link", { name: /^Hodnotit / })).toHaveCount(0);

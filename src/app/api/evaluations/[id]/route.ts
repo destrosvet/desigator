@@ -34,7 +34,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       submission: {
         include: {
           student: { select: { id: true, name: true, email: true } },
-          attachments: { select: { id: true, originalName: true, mimeType: true, size: true, s3Url: true } },
+          attachments: { select: { id: true, originalName: true, mimeType: true, size: true, s3Url: true }, orderBy: [{ sortOrder: "asc" }, { uploadedAt: "asc" }, { id: "asc" }] },
           task: { include: { criteria: { orderBy: { order: "asc" } } } },
         },
       },

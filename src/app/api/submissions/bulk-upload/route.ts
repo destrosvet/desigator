@@ -71,29 +71,36 @@ export async function POST(req: Request) {
     }
     const students = parsed.data.map((id) => classStudents.find(({ student }) => student.id === id)?.student);
     if (students.some((student) => !student)) return NextResponse.json({ error: "Žák nepatří do třídy zadání." }, { status: 400 });
+    const contexts = z.record(z.string(), z.string().trim().max(10000)).safeParse((() => { try { return JSON.parse(String(formData.get("contexts") || "{}")); } catch { return null; } })());
+    const selectedStudentIds = new Set(parsed.data);
+    if (!contexts.success || Object.keys(contexts.data).some((studentId) => !selectedStudentIds.has(studentId))) return NextResponse.json({ error: "Neplatný kontext práce." }, { status: 400 });
     const signatures = files.map((file, index) => JSON.stringify([parsed.data[index], file.name, file.size]));
     if (new Set(signatures).size !== files.length) return NextResponse.json({ error: "Dávka obsahuje duplicitní soubor pro stejného žáka." }, { status: 400 });
-    const fingerprint = await importFingerprint(stage.data, files, parsed.data);
+    const fingerprint = await importFingerprint(stage.data, files, parsed.data, contexts.data);
     const importKey = { taskId_fingerprint: { taskId, fingerprint } };
     const replay = await db.bulkSubmissionImport.findUnique({ where: importKey });
     if (replay) return NextResponse.json({ ...(replay.result as object), replayed: true });
     const results: BulkUploadResult[] = files.map((file, index) => ({ filename: file.name, status: "success", externalId: students[index]!.externalId || undefined, studentName: students[index]!.name }));
     const result = { results, summary: { total: files.length, success: files.length, notFound: 0, errors: 0 } };
-    const uploaded: Array<{ id: string; key: string; file: File; studentId: string }> = [];
+    const uploaded: Array<{ id: string; key: string; file: File; studentId: string; sortOrder: number }> = [];
+    const positions = new Map<string, number>();
     try {
       for (const [index, file] of files.entries()) {
         const id = randomUUID();
         const key = "submissions/" + taskId + "/" + students[index]!.id + "/" + id + "-" + file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
         await uploadFile(key, Buffer.from(await file.arrayBuffer()), file.type);
-        uploaded.push({ id, key, file, studentId: students[index]!.id });
+        const studentId = students[index]!.id;
+        const sortOrder = positions.get(studentId) || 0;
+        positions.set(studentId, sortOrder + 1);
+        uploaded.push({ id, key, file, studentId, sortOrder });
       }
       const replayed = await db.$transaction(async (tx) => {
         // Serialize batches of the same task; the second request sees the committed receipt.
         await tx.$queryRaw`SELECT id FROM tasks WHERE id = ${taskId} FOR UPDATE`;
         if (await tx.bulkSubmissionImport.findUnique({ where: importKey })) return true;
         for (const studentId of new Set(parsed.data)) {
-          const submission = await createSubmissionVersion(tx, { taskId, studentId, uploadedById: session.user.id, stage: stage.data, changeNote: changeNote.data || null });
-          await tx.attachment.createMany({ data: uploaded.filter((item) => item.studentId === studentId).map(({ id, key, file }) => ({ id, filename: file.name.replace(/[^a-zA-Z0-9._-]/g, "_"), originalName: file.name, mimeType: file.type, size: file.size, s3Key: key, s3Url: "/api/uploads/" + id, submissionId: submission.id })) });
+          const submission = await createSubmissionVersion(tx, { taskId, studentId, uploadedById: session.user.id, stage: stage.data, content: contexts.data[studentId] || null, changeNote: changeNote.data || null });
+          await tx.attachment.createMany({ data: uploaded.filter((item) => item.studentId === studentId).map(({ id, key, file, sortOrder }) => ({ id, filename: file.name.replace(/[^a-zA-Z0-9._-]/g, "_"), originalName: file.name, mimeType: file.type, size: file.size, s3Key: key, s3Url: "/api/uploads/" + id, submissionId: submission.id, sortOrder })) });
         }
         await tx.bulkSubmissionImport.create({ data: { taskId, fingerprint, result: JSON.parse(JSON.stringify(result)) } });
         return false;

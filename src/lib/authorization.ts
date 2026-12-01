@@ -67,6 +67,6 @@ export async function canViewTask(user: AuthUser, id: string): Promise<boolean> 
 }
 export async function canManageEvaluation(user: AuthUser, id: string): Promise<boolean> {
   if (isAdmin(user)) return true;
-  if (!canEvaluate(user) && !canTeach(user)) return false;
+  if (!canEvaluate(user) && !hasRole(user, "TEACHER")) return false;
   return Boolean(await db.evaluation.findFirst({ where: { id, evaluatorId: user.id }, select: { id: true } }));
 }

@@ -68,6 +68,10 @@ describe("object authorization", () => {
     await expect(canManageEvaluation(teacher, "evaluation-2")).resolves.toBe(false);
     expect(dbMock.evaluation.findFirst).toHaveBeenCalledTimes(2);
   });
+  it("does not grant grading rights from school administration alone", async () => {
+    await expect(canManageEvaluation({ id: "school-admin", role: "TEACHER", roles: ["SCHOOL_ADMIN"], organizationId: "school-a" }, "evaluation-1")).resolves.toBe(false);
+    expect(dbMock.evaluation.findFirst).not.toHaveBeenCalled();
+  });
   it("allows subject managers to request final work thumbnails without granting original file access", async () => {
     const teacher = { id: "teacher", role: "TEACHER", organizationId: "school" };
     await canReadAttachment(teacher, "attachment-1", true);
