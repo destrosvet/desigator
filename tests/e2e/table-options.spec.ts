@@ -45,7 +45,7 @@ test("shared columns persist per table and account; server sorting covers all pa
     await page.getByRole("menuitem", { name: "Zobrazit všechny", exact: true }).click();
     await expect(page.getByRole("columnheader", { name: "Řadit podle: Předmět", exact: true })).toBeVisible();
     // Every server column, including nested and computed fields, accepts both directions.
-    for (const [entity, keys] of [["tasks", ["title", "subject", "class", "deadline", "status", "submissions"]], ["subjects", ["code", "name", "class", "semester", "year", "teacher", "tasks"]], ["students", ["name", "email", "externalId", "classes"]]] as const) {
+    for (const [entity, keys] of [["tasks", ["title", "subject", "class", "maxPoints", "deadline", "status", "submissions"]], ["subjects", ["code", "name", "class", "semester", "year", "teacher", "tasks"]], ["students", ["name", "email", "externalId", "classes"]]] as const) {
       for (const key of keys) for (const order of ["asc", "desc"]) {
         const response = await page.request.get("/api/" + entity + "?sort=" + key + "&order=" + order + "&limit=2");
         expect(response.status(), entity + ":" + key + ":" + order).toBe(200);

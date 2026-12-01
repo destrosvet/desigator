@@ -7,9 +7,10 @@ test("admin tables open editors and confirm single and bulk operations", async (
   const page = await context.newPage(); await login(page, "teacher@desigator.cz", "teacher123");
   const { subjects } = await (await page.request.get("/api/subjects")).json(); const subject = subjects[0]; const prefix = "E2E tabulky " + Date.now();
   const tasks: Array<{ id: string; title: string }> = [];
-  for (let i = 1; i <= 2; i++) { const res = await page.request.post("/api/tasks", { data: { title: prefix + " " + i, subjectId: subject.id, criteria: [{ name: "Provedení", maxPoints: 100 }] } }); expect(res.status()).toBe(201); tasks.push((await res.json()).task); }
+  for (let i = 1; i <= 2; i++) { const res = await page.request.post("/api/tasks", { data: { title: prefix + " " + i, subjectId: subject.id, maxPoints: 50 + i, criteria: [{ name: "Provedení", maxPoints: 50 + i }] } }); expect(res.status()).toBe(201); tasks.push((await res.json()).task); }
   await page.goto("/cs/tasks"); await page.getByRole("textbox", { name: /Vyhledat/ }).fill(prefix); await page.getByRole("button", { name: "Hledat", exact: true }).click();
   await expect(page.getByText(tasks[0].title, { exact: true })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Řadit podle: Maximum bodů", exact: true })).toBeVisible(); await expect(page.getByText("51 b.", { exact: true })).toBeVisible(); await expect(page.getByText("52 b.", { exact: true })).toBeVisible();
   await page.getByLabel("Smazat: " + tasks[0].title, { exact: true }).click(); const confirmation = page.getByRole("alertdialog"); await expect(confirmation).toBeVisible(); await expect(page).toHaveURL(/\/cs\/tasks$/); await confirmation.getByRole("button", { name: "Zrušit", exact: true }).click();
   expect((await page.request.get("/api/tasks/" + tasks[0].id)).status()).toBe(200);
   await page.getByLabel("Vybrat všechny řádky na stránce", { exact: true }).check();

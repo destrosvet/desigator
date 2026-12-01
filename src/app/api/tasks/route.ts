@@ -42,7 +42,7 @@ export async function GET(req: Request) {
     const search = searchParams.get("search");
     const page = parseInt(searchParams.get("page") || "1");
     const limit = parseInt(searchParams.get("limit") || "20");
-    const sorting = readTableSort(searchParams, ["title", "subject", "class", "deadline", "status", "submissions"]);
+    const sorting = readTableSort(searchParams, ["title", "subject", "class", "maxPoints", "deadline", "status", "submissions"]);
     const computedSort = sorting?.key === "submissions";
     const order = sorting?.direction ?? "desc";
 
@@ -54,7 +54,7 @@ export async function GET(req: Request) {
     }
 
     const skip = (page - 1) * limit;
-    const sortOptions: Record<string, Prisma.TaskOrderByWithRelationInput> = { title: { title: order }, subject: { subject: { name: order } }, class: { subject: { class: { name: order } } }, deadline: { deadline: { sort: order, nulls: "last" } }, status: { status: order } };
+    const sortOptions: Record<string, Prisma.TaskOrderByWithRelationInput> = { title: { title: order }, subject: { subject: { name: order } }, class: { subject: { class: { name: order } } }, maxPoints: { maxPoints: order }, deadline: { deadline: { sort: order, nulls: "last" } }, status: { status: order } };
     const orderBy: Prisma.TaskOrderByWithRelationInput[] = [sorting && !computedSort ? sortOptions[sorting.key] : { createdAt: "desc" }, { id: "asc" }];
 
     const [tasks, total] = await Promise.all([

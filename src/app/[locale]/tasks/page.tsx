@@ -167,6 +167,7 @@ export default function TasksPage() {
     { key: "title", label: "Název", render: (t: Task) => <span className="font-medium">{t.title}</span> },
     { key: "subject", label: "Předmět", render: (t: Task) => t.subject?.name },
     { key: "class", label: "Třída", render: (task: Task) => task.subject.class.name },
+    { key: "maxPoints", label: "Maximum bodů", render: (task: Task) => <span className="tabular-nums">{task.maxPoints} b.</span> },
     { key: "deadline", label: "Termín", render: (task: Task) => task.deadline ? new Date(task.deadline).toLocaleDateString(locale) : "Bez termínu" },
     { key: "status", label: "Stav", render: (t: Task) => (
       <Badge variant={t.status === "PUBLISHED" ? "default" : "secondary"}>{({ DRAFT: "Koncept", PUBLISHED: "Publikováno", CLOSED: "Uzavřeno" } as Record<string, string>)[t.status] || t.status}</Badge>
