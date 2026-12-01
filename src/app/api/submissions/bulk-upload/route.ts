@@ -35,6 +35,24 @@ export async function GET(req: Request) {
   return NextResponse.json({ subject: task.subject.name, year: task.subject.year, className: task.subject.classes.map((link) => link.class.name).join(", "), students: [...new Map(task.subject.classes.flatMap((link) => link.class.students).map(({ student }) => [student.id, student])).values()].map((student) => ({ ...student, hasSubmission: existing.some((work) => work.studentId === student.id) })) });
 }
 
+export async function PATCH(req: Request) {
+  const session = await getServerSession(authOptions);
+  if (!session || !["ADMIN", "TEACHER"].includes(session.user.role)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const input = z.object({ taskId: z.string().min(1), contexts: z.record(z.string(), z.string().trim().min(1).max(10000)) }).strict().safeParse(await req.json().catch(() => null));
+  if (!input.success || !Object.keys(input.data.contexts).length) return NextResponse.json({ error: "Vyberte alespoň jeden neprázdný kontext." }, { status: 400 });
+  if (!(await canManageTask(session.user, input.data.taskId))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const studentIds = Object.keys(input.data.contexts);
+  const task = await db.task.findUnique({ where: { id: input.data.taskId }, select: { subject: { select: { classes: { select: { classId: true } } } } } });
+  if (!task) return NextResponse.json({ error: "Task not found" }, { status: 404 });
+  const memberships = await db.classStudent.findMany({ where: { studentId: { in: studentIds }, classId: { in: task.subject.classes.map((item) => item.classId) } }, select: { studentId: true } });
+  if (new Set(memberships.map((membership) => membership.studentId)).size !== studentIds.length) return NextResponse.json({ error: "Některý autor nepatří do třídy zadání." }, { status: 400 });
+  const versions = await db.submission.findMany({ where: { taskId: input.data.taskId, studentId: { in: studentIds } }, select: { id: true, studentId: true, stage: true, version: true }, orderBy: [{ studentId: "asc" }, { version: "desc" }] });
+  const targets = studentIds.map((studentId) => versions.find((version) => version.studentId === studentId && version.stage === "FINAL") || versions.find((version) => version.studentId === studentId));
+  if (targets.some((target) => !target)) return NextResponse.json({ error: "Pro některého autora zatím neexistuje práce, ke které lze kontext uložit." }, { status: 409 });
+  await db.$transaction(targets.map((target) => db.submission.update({ where: { id: target!.id }, data: { content: input.data.contexts[target!.studentId] } })));
+  return NextResponse.json({ updated: targets.length });
+}
+
 export async function POST(req: Request) {
   const session = await getServerSession(authOptions);
   if (!session || !["ADMIN", "TEACHER"].includes(session.user.role)) {

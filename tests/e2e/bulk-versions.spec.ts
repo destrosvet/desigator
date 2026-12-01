@@ -37,6 +37,12 @@ test("teacher checks authors before import and preserves WIP and final versions"
   await page.getByRole("button", { name: "Potvrdit párování a nahrát" }).click(); await expect(page.getByRole("status")).toContainText("Uloženo 2 souborů");
   const first = (await (await page.request.get("/api/tasks/" + task.id)).json()).task.submissions[0]; expect(first.stage).toBe("WIP"); expect(first.version).toBe(1); expect(first.content).toBe("**Autorský záměr** a okolnosti vzniku díla."); expect(first.attachments).toHaveLength(2);
   expect((await page.request.post("/api/evaluations", { data: { submissionId: first.id } })).status()).toBe(409);
+  await page.locator("#import-context-files").setInputFiles({ name: "S001.md", mimeType: "text/markdown", buffer: Buffer.from("Doplněný kontext bez nové verze práce.") });
+  await page.getByLabel("Autor kontextu 1").selectOption(author.id);
+  await page.getByLabel("Zkontroloval/a jsem přiřazení textů k existujícím pracím.").check();
+  await page.getByRole("button", { name: "Uložit kontexty k existujícím pracím" }).click();
+  await expect(page.getByRole("status")).toContainText("Kontext byl uložen k existujícím pracím 1 autorů.");
+  await expect.poll(async () => ((await (await page.request.get("/api/tasks/" + task.id)).json()).task.submissions.find((work: { id: string }) => work.id === first.id).content)).toBe("Doplněný kontext bez nové verze práce.");
   await page.getByLabel("Stav nové verze").selectOption("FINAL");
   await page.locator("#import-files").setInputFiles([{ name: "S001_02.png", mimeType: "image/png", buffer: png }]);
   await page.getByLabel("Autor souboru 1").selectOption(author.id);
@@ -56,6 +62,12 @@ test("teacher checks authors before import and preserves WIP and final versions"
   await expect(page).toHaveURL(new RegExp("/students/" + author.id + "$"));
   await expect(page.getByText("ID: " + author.externalId, { exact: false })).toBeVisible();
   await expect(page.getByLabel("Otevřít uloženou verzi").locator("option")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Nahrát novou verzi a doprovodný text" })).toBeVisible();
+  await page.getByLabel("Otevřít uloženou verzi").selectOption(first.id);
+  await expect(page.getByRole("heading", { name: "Pořadí pro hodnotitele" })).toBeVisible();
+  await page.getByRole("button", { name: "Posunout S001_01.png nahoru" }).click();
+  await page.getByRole("button", { name: "Uložit pořadí" }).click();
+  await expect(page.getByRole("status")).toContainText("Pořadí souborů bylo uloženo.");
   await page.screenshot({ path: testInfo.outputPath("teacher-student-work.png"), fullPage: true });
   const student = await studentContext.newPage(); await login(student, "student1@desigator.cz", "student123"); await student.goto("/cs/tasks/" + task.id); await student.getByRole("button", { name: /Odevzdat práci|Otevřít moji práci/ }).click();
   await expect(student.getByText("Historie verzí práce", { exact: true })).toBeVisible();
