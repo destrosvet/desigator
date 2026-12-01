@@ -13,6 +13,7 @@ test("task header exposes import to teachers and review to assigned reviewers", 
   await teacher.locator(`a[href="/cs/evaluations?subjectId=${subjects[0].id}"]`).click();
   const reviewTask = teacher.getByRole("link", { name: new RegExp(task.title) });
   await expect(reviewTask).toContainText("0 / 1 mých hodnocení dokončeno");
+  await expect(reviewTask).toContainText(/\d+\. z \d+ .*vytvořeno/);
   await reviewTask.click();
   await expect(teacher).toHaveURL(new RegExp(`evaluations\\?taskId=${task.id}$`));
   await expect(teacher.getByRole("link", { name: new RegExp(`^Hodnotit .*: ${task.title}$`) })).toBeVisible();

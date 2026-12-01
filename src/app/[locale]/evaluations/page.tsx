@@ -34,8 +34,8 @@ export default async function EvaluationsPage({ params, searchParams }: {
   await syncSubjectEvaluations(session.user);
   const tasks = await db.task.findMany({
     where: { OR: [{ submissions: { some: { evaluations: { some: scope } } } }, ...(canEvaluate(session.user) ? [{ status: { in: ["PUBLISHED", "CLOSED"] as ("PUBLISHED" | "CLOSED")[] }, subject: { isActive: true, evaluators: { some: { evaluatorId: session.user.id } } } }] : [])] },
-    select: { id: true, title: true, subject: { select: { id: true, name: true, year: true, classes: { select: { class: { select: { name: true } } } } } }, submissions: { where: { evaluations: { some: scope } }, select: { evaluations: { where: scope, select: { status: true } } } } },
-    orderBy: { title: "asc" },
+    select: { id: true, title: true, createdAt: true, subject: { select: { id: true, name: true, year: true, classes: { select: { class: { select: { name: true } } } } } }, submissions: { where: { evaluations: { some: scope } }, select: { evaluations: { where: scope, select: { status: true } } } } },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
   });
   const summaries = tasks.map((task) => {
     const reviews = task.submissions.flatMap((submission) => submission.evaluations);
@@ -51,7 +51,8 @@ export default async function EvaluationsPage({ params, searchParams }: {
     return <AppShell>{breadcrumbs}<EvaluationGallery key={JSON.stringify(parsed.data)} {...JSON.parse(JSON.stringify(result))} search={parsed.data.search} status={parsed.data.status || ""} taskId={selectedTask.id} studentId={parsed.data.studentId} evaluatorId={parsed.data.evaluatorId} tasks={summaries.filter((task) => task.subject.id === subjectId).map(({ id, title }) => ({ id, title }))} anonymous={anonymousEvaluation(session.user)} /></AppShell>;
   }
   const subjects = [...new Map(summaries.map((task) => [task.subject.id, task.subject])).values()].sort((a, b) => a.name.localeCompare(b.name, "cs"));
-  const cards = subject ? summaries.filter((task) => task.subject.id === subject.id).map((task) => ({ id: task.id, title: task.title, detail: "Studentské práce v úkolu", total: task.total, completed: task.completed, href: `/evaluations?taskId=${task.id}` })) : subjects.map((item) => {
+  const subjectTasks = subject ? summaries.filter((task) => task.subject.id === subject.id) : [];
+  const cards = subject ? subjectTasks.map((task, index) => ({ id: task.id, title: task.title, detail: `Studentské práce v úkolu · ${index + 1}. z ${subjectTasks.length} · ${subjectTasks.length === 1 ? "první i poslední" : index === 0 ? "první" : index === subjectTasks.length - 1 ? "poslední" : "průběžné"} · vytvořeno ${new Date(task.createdAt).toLocaleDateString(locale)}`, total: task.total, completed: task.completed, href: `/evaluations?taskId=${task.id}` })) : subjects.map((item) => {
     const assignments = summaries.filter((task) => task.subject.id === item.id);
     return { id: item.id, title: item.name, detail: `${item.classes.map((link) => link.class.name).join(", ")} · ${item.year} · ${assignments.length} úkolů`, total: assignments.reduce((sum, task) => sum + task.total, 0), completed: assignments.reduce((sum, task) => sum + task.completed, 0), href: `/evaluations?subjectId=${item.id}` };
   });
