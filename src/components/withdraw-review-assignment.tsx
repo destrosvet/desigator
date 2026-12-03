@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale } from "next-intl";
+import { TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export function WithdrawReviewAssignment({ subjectId, evaluatorId }: { subjectId: string; evaluatorId: string }) {
@@ -21,5 +22,12 @@ export function WithdrawReviewAssignment({ subjectId, evaluatorId }: { subjectId
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Odebrání selhalo."); }
     finally { setBusy(false); }
   }
-  return <div className="mb-4 space-y-2 rounded-lg border p-3"><Button variant="outline" disabled={busy} onClick={() => void withdraw()}>Zrušit moje přiřazení k předmětu</Button><p className="text-xs text-muted-foreground">Odebere nevyplněná hodnocení v celém předmětu a zastaví přiřazování nových prací. Rozpracovaná a dokončená hodnocení zůstanou zachována.</p>{error ? <p role="alert">{error}</p> : null}</div>;
+  return (
+    <section aria-label="Zrušení přiřazení k předmětu" className="mt-8 space-y-3 rounded-xl border border-destructive/50 bg-destructive/5 p-5">
+      <h2 className="flex items-center gap-2 font-semibold text-destructive"><TriangleAlert aria-hidden="true" className="size-5 shrink-0" />Destruktivní akce</h2>
+      <p className="text-sm text-muted-foreground">Odebere nevyplněná hodnocení v celém předmětu a zastaví přiřazování nových prací. Rozpracovaná a dokončená hodnocení zůstanou zachována.</p>
+      <Button variant="destructive" className="h-auto whitespace-normal text-left" disabled={busy} onClick={() => void withdraw()}>Zrušit moje přiřazení k předmětu</Button>
+      {error ? <p role="alert">{error}</p> : null}
+    </section>
+  );
 }

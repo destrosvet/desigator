@@ -11,9 +11,9 @@ describe("subject result review breakdown", () => {
     m.members.mockResolvedValue([{ student: { id: "student", name: "Student", externalId: "1" } }]);
     m.adjustments.mockResolvedValue([]);
     m.tasks.mockResolvedValue([{ id: "task", title: "Poster", maxPoints: 100, resultsPublishedAt: new Date(), submissions: [{ studentId: "student", resultsPublishedAt: null, evaluations: [
-      { status: "COMPLETED", totalPoints: 80, evaluator: { id: "a", name: "Anna" } },
-      { status: "COMPLETED", totalPoints: 60, evaluator: { id: "b", name: "Boris" } },
-      { status: "PENDING", totalPoints: null, evaluator: { id: "c", name: "Cyril" } },
+      { id: "review-a", status: "COMPLETED", totalPoints: 80, evaluator: { id: "a", name: "Anna" } },
+      { id: "review-b", status: "COMPLETED", totalPoints: 60, evaluator: { id: "b", name: "Boris" } },
+      { id: "review-c", status: "PENDING", totalPoints: null, evaluator: { id: "c", name: "Cyril" } },
     ] }] }]);
   });
   it("shows every evaluator to subject managers while keeping the average", async () => {
@@ -21,9 +21,9 @@ describe("subject result review breakdown", () => {
     const cell = result!.rows[0].cells[0];
     expect(cell.points).toBe(70);
     expect(cell.reviews).toEqual([
-      { evaluatorId: "a", name: "Anna", status: "COMPLETED", points: 80 },
-      { evaluatorId: "b", name: "Boris", status: "COMPLETED", points: 60 },
-      { evaluatorId: "c", name: "Cyril", status: "PENDING", points: null },
+      { ownEvaluationId: null, evaluatorId: "a", name: "Anna", status: "COMPLETED", points: 80 },
+      { ownEvaluationId: null, evaluatorId: "b", name: "Boris", status: "COMPLETED", points: 60 },
+      { ownEvaluationId: null, evaluatorId: "c", name: "Cyril", status: "PENDING", points: null },
     ]);
   });
   it("does not select or expose reviewer identities to students", async () => {
@@ -31,6 +31,20 @@ describe("subject result review breakdown", () => {
     const result = await subjectResults({ id: "student", role: "STUDENT", organizationId: "school" }, "subject");
     expect(result!.rows[0].cells[0]).not.toHaveProperty("reviews");
     expect(m.tasks.mock.calls[0][0].select.submissions.select.evaluations.select).not.toHaveProperty("evaluator");
+    expect(m.tasks.mock.calls[0][0].select.submissions.select.evaluations.select).not.toHaveProperty("id");
+  });
+  it.each(["TEACHER", "ADMIN"])("links only the signed-in %s's own evaluation", async role => {
+    const result = await subjectResults({ id: "a", role }, "subject");
+    expect(result!.rows[0].cells[0].reviews?.map(review => review.ownEvaluationId)).toEqual(["review-a", null, null]);
+    expect(m.tasks.mock.calls[0][0].select.submissions.select.evaluations.select.id).toBe(true);
+  });
+  it("links an unfinished own review as well", async () => {
+    const result = await subjectResults({ id: "c", role: "TEACHER" }, "subject");
+    expect(result!.rows[0].cells[0].reviews?.[2].ownEvaluationId).toBe("review-c");
+  });
+  it("does not offer editing to a school administrator without an evaluation role", async () => {
+    const result = await subjectResults({ id: "a", role: "SCHOOL_ADMIN", roles: ["SCHOOL_ADMIN"], organizationId: "school" }, "subject");
+    expect(result!.rows[0].cells[0].reviews?.every(review => review.ownEvaluationId === null)).toBe(true);
   });
   it("counts completed unpublished reviews in the teacher's provisional total only", async () => {
     const [task] = await m.tasks();

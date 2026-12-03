@@ -52,7 +52,28 @@ test("teacher checks authors before import and preserves WIP and final versions"
   expect(works).toHaveLength(2); const final = works.find((work: { stage: string }) => work.stage === "FINAL"); expect(final.version).toBe(2); expect(final.content).toBe("Kontext finálního díla pro hodnotitele."); expect(works.find((work: { id: string }) => work.id === first.id).attachments).toHaveLength(2);
   expect((await page.request.get("/api/uploads/" + first.attachments[0].id)).ok()).toBeTruthy();
   const assigned = await page.request.post("/api/evaluations", { data: { submissionId: final.id } }); expect(assigned.status()).toBe(201); const { evaluation } = await assigned.json();
-  await page.goto("/cs/evaluations/" + evaluation.id); await expect(page.getByLabel("Kontext díla")).toHaveCount(0); await page.getByRole("button", { name: "Kontext k dílu" }).click(); await expect(page.getByLabel("Kontext díla")).toContainText("Kontext finálního díla pro hodnotitele."); await page.getByRole("button", { name: "Kontext k dílu" }).click(); await expect(page.getByLabel("Kontext díla")).toHaveCount(0);
+  await page.goto("/cs/evaluations/" + evaluation.id);
+  const contextToggle = page.getByRole("button", { name: "Kontext k dílu" });
+  const originalViewport = page.viewportSize()!;
+  // Both collapsed and expanded context must sit below the entire image viewport.
+  for (const size of [originalViewport, { width: 390, height: 844 }]) {
+    await page.setViewportSize(size);
+    await expect(page.getByLabel("Kontext díla")).toHaveCount(0);
+    for (const expanded of [false, true]) {
+      if (expanded) await contextToggle.click();
+      await expect(contextToggle).toHaveAttribute("aria-expanded", String(expanded));
+      if (expanded) await expect(page.getByLabel("Kontext díla")).toContainText("Kontext finálního díla pro hodnotitele.");
+      await expect.poll(async () => {
+        const preview = await page.getByTestId("work-preview").boundingBox();
+        const toggle = await contextToggle.boundingBox();
+        return preview && toggle ? toggle.y - (preview.y + preview.height) : -1;
+      }).toBeGreaterThanOrEqual(0);
+      await expect(page.getByLabel("Přiblížení", { exact: true })).toHaveText("100 %");
+    }
+    await contextToggle.click();
+    await expect(page.getByLabel("Kontext díla")).toHaveCount(0);
+  }
+  await page.setViewportSize(originalViewport);
   expect((await page.request.patch("/api/evaluations/" + evaluation.id, { data: { status: "COMPLETED", feedback: "Výsledek verze 2", scores: [{ criterionId: task.criteria[0].id, points: 80 }] } })).status()).toBe(200);
   await page.goto("/cs/tasks/" + task.id);
   await expect(page.getByText("Historie verzí práce", { exact: true })).toHaveCount(0);

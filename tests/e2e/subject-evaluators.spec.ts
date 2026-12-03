@@ -60,6 +60,14 @@ test("subject assignment includes future tasks and final submissions without per
     expect((await owner.request.patch(`/api/tasks/${task.id}`, { data: { status: "PUBLISHED" } })).ok()).toBeTruthy();
     await reviewer.goto(`/cs/evaluations?subjectId=${subject.id}`);
     await expect(reviewer.getByRole("heading", { name: task.title, exact: true })).toBeVisible();
+    const withdrawal = reviewer.getByRole("region", { name: "Zrušení přiřazení k předmětu", exact: true });
+    await expect(withdrawal.getByRole("heading", { name: "Destruktivní akce", exact: true })).toBeVisible();
+    await expect(withdrawal).toContainText("Rozpracovaná a dokončená hodnocení zůstanou zachována.");
+    const taskCard = reviewer.getByRole("link").filter({ has: reviewer.getByRole("heading", { name: task.title, exact: true }) });
+    expect(await taskCard.evaluate(card => {
+      const section = document.querySelector('section[aria-label="Zrušení přiřazení k předmětu"]');
+      return !!section && !!(card.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING);
+    })).toBe(true);
     const { students } = await (await owner.request.get(`/api/submissions/bulk-upload?taskId=${task.id}`)).json();
     const author = students[0];
     const upload = await owner.request.post("/api/submissions/bulk-upload", { multipart: { taskId: task.id, stage: "FINAL", confirmed: "true", studentIds: JSON.stringify([author.id]), files: { name: author.externalId + ".png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9WQAAAAASUVORK5CYII=", "base64") } } });

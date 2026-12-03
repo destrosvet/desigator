@@ -12,7 +12,7 @@ test("teacher decimal overview, private and visible corrections, student isolati
  const reviewers=[teacher];for(let i=0;i<4;i++)reviewers.push(await db.user.create({data:{name:"Adjustment evaluator "+i,email:randomUUID()+"@example.test",password,role:"EVALUATOR",roles:["EVALUATOR"],organizationId:school.id}}));
  const classroom=await db.class.create({data:{name:"Adjustment test class",code:randomUUID(),teacherId:teacher.id,organizationId:school.id,students:{create:students.map(student=>({studentId:student.id}))}}});
  const subject=await db.subject.create({data:{name:"Decimal assessment",year:2026,classId:classroom.id,classes:{create:{classId:classroom.id}},teacherId:teacher.id}});
- const task=await db.task.create({data:{title:"Final portfolio",maxPoints:100,status:"PUBLISHED",subjectId:subject.id,creatorId:teacher.id}});
+ const task=await db.task.create({data:{title:"Final portfolio",maxPoints:100,status:"PUBLISHED",subjectId:subject.id,creatorId:teacher.id,criteria:{create:{name:"Provedení",maxPoints:100}}}});
  const work=await db.submission.create({data:{taskId:task.id,studentId:students[0].id,stage:"FINAL",evaluations:{create:reviewers.map((reviewer,i)=>({evaluatorId:reviewer.id,status:i===0?"PENDING":"COMPLETED",totalPoints:i===0?null:i===1?89:90}))}}});
  const tc=await browser.newContext({baseURL}),sc=await browser.newContext({baseURL}),ac=await browser.newContext({baseURL}),oc=await browser.newContext({baseURL});
  try{
@@ -21,7 +21,25 @@ test("teacher decimal overview, private and visible corrections, student isolati
  const preview=await(await teacherPage.request.get(api)).json();
  expect(preview.rows.find((row:{studentId:string})=>row.studentId===students[0].id)).toMatchObject({total:89.75,publishedTotal:0,provisional:true});
  const privateResult=await(await studentPage.request.get(api)).json();expect(privateResult.rows[0].cells[0]).toMatchObject({points:null,published:false});
- await db.evaluation.update({where:{submissionId_evaluatorId:{submissionId:work.id,evaluatorId:teacher.id}},data:{status:"COMPLETED",totalPoints:90}});
+ const ownReview=await db.evaluation.findUniqueOrThrow({where:{submissionId_evaluatorId:{submissionId:work.id,evaluatorId:teacher.id}}});
+ const criterion=await db.evaluationCriterion.findFirstOrThrow({where:{taskId:task.id}});
+ await db.evaluation.update({where:{id:ownReview.id},data:{status:"COMPLETED",totalPoints:80,scores:{create:{criterionId:criterion.id,points:80}}}});
+ await teacherPage.goto(route);
+ const histogram=teacherPage.getByRole("region",{name:"Rozložení celkových bodů",exact:true});
+ await expect(histogram.getByRole("img",{name:/Histogram celkových bodů/})).toBeVisible();
+ await expect(histogram).toContainText("2 studentů");
+ const reviewDetails=teacherPage.getByRole("row").filter({has:teacherPage.getByRole("rowheader",{name:/Adjusted student/})});
+ await reviewDetails.getByText("Hodnocení jednotlivých hodnotitelů",{exact:true}).click();
+ const ownLink=reviewDetails.getByRole("link",{name:"Upravit moje hodnocení: Adjusted student · Final portfolio",exact:true});
+ await expect(reviewDetails.getByRole("link")).toHaveCount(1);
+ await expect(ownLink).toHaveAttribute("href","/cs/evaluations/"+ownReview.id);
+ await ownLink.click();
+ await expect(teacherPage).toHaveURL(new RegExp("/evaluations/"+ownReview.id+"$"));
+ await expect(teacherPage.getByLabel("Provedení",{exact:true})).toHaveValue("80");
+ await teacherPage.getByLabel("Provedení",{exact:true}).fill("90");
+ await teacherPage.getByRole("button",{name:"Dokončit hodnocení",exact:true}).click();
+ await expect(teacherPage.getByRole("status")).toContainText("Hodnocení bylo uloženo.");
+ expect((await(await teacherPage.request.get("/api/evaluations/"+ownReview.id)).json()).evaluation.totalPoints).toBe(90);
  await db.submission.update({where:{id:work.id},data:{resultsPublishedAt:new Date(),resultsPublishedById:teacher.id}});
  expect((await anon.request.get(api)).status()).toBe(401);expect((await studentPage.request.post(adjustments,{data:{}})).status()).toBe(403);
  const share=await(await teacherPage.request.patch("/api/classes/"+classroom.id+"/public-results",{data:{enabled:true}})).json();const publicApi="/api/public/results/"+share.token;
@@ -31,6 +49,8 @@ test("teacher decimal overview, private and visible corrections, student isolati
  expect((await teacherPage.request.post(adjustments,{data:request})).status()).toBe(201);expect(await db.pointAdjustment.count({where:{subjectId:subject.id}})).toBe(1);
  let own=await(await studentPage.request.get(api)).json();expect(own.rows).toHaveLength(1);expect(own.rows[0]).toMatchObject({total:90,grade:"A",visibleAdjustments:[]});expect(JSON.stringify(own)).not.toMatch(/HIDDEN_EFFORT_REASON|author|adjustmentPoints|publishedTotal|Other private student/);
  await studentPage.goto(route);await expect(studentPage.getByRole("cell",{name:"A",exact:true})).toBeVisible();await expect(studentPage.getByRole("button",{name:"Přidat body",exact:true})).toHaveCount(0);
+ await expect(studentPage.getByRole("region",{name:"Rozložení celkových bodů",exact:true})).toHaveCount(0);
+ await expect(studentPage.getByRole("link",{name:/Upravit moje hodnocení/})).toHaveCount(0);
  let publicData=await(await anon.request.get(publicApi)).json();expect(publicData.rows.find((r:{studentId:string})=>r.studentId==="S001").total).toBe(90);expect(JSON.stringify(publicData)).not.toContain("HIDDEN_EFFORT_REASON");
  await row.getByRole("button",{name:"Historie korekcí",exact:true}).click();await teacherPage.getByRole("dialog").getByRole("button",{name:"Zobrazit studentovi",exact:true}).click();await expect(teacherPage.getByRole("dialog")).toHaveCount(0);await studentPage.reload();await expect(studentPage.getByText("HIDDEN_EFFORT_REASON",{exact:true})).toBeVisible();
  publicData=await(await anon.request.get(publicApi)).json();expect(JSON.stringify(publicData)).not.toContain("HIDDEN_EFFORT_REASON");const peer=await(await otherPage.request.get(api)).json();expect(peer.rows).toHaveLength(1);expect(peer.rows[0].studentId).toBe(students[1].id);expect(JSON.stringify(peer)).not.toContain("HIDDEN_EFFORT_REASON");
